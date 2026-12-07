@@ -19,6 +19,13 @@ class ArchiveView(ctx: Context) : WebView(ctx) {
     private val db = ArchiveDb.get(ctx)
     var inChat = false
         private set
+    private var current: String? = null
+
+    /** Mamaky indray ny data (actualisation) */
+    fun refresh() {
+        val c = current
+        if (c != null) showChat(c) else showChats()
+    }
 
     private val css = """
         body{font-family:sans-serif;margin:0;background:#ece5dd}
@@ -59,6 +66,7 @@ class ArchiveView(ctx: Context) : WebView(ctx) {
 
     fun showChats() {
         inChat = false
+        current = null
         val chats = db.chats()
         val sb = StringBuilder(
             "<h2>${context.getString(R.string.app_name)}" +
@@ -77,6 +85,7 @@ class ArchiveView(ctx: Context) : WebView(ctx) {
 
     private fun showChat(name: String) {
         inChat = true
+        current = name
         val sb = StringBuilder(
             "<h2>${TextUtils.htmlEncode(name)}" +
                 "<br><small style='font-weight:normal'>${context.getString(R.string.brand_by)}</small></h2>"

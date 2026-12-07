@@ -26,6 +26,14 @@ class JsBridge(private val ctx: Context) {
     }
 
     @JavascriptInterface
+    fun saveChats(jsonArray: String) {
+        try {
+            val a = org.json.JSONArray(jsonArray)
+            db.saveChats((0 until a.length()).map { a.getString(it) }.filter { it.isNotBlank() })
+        } catch (_: Exception) {}
+    }
+
+    @JavascriptInterface
     fun hasMedia(id: String): Boolean = db.hasMedia(id)
 
     @JavascriptInterface

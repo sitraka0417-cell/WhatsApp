@@ -11,15 +11,29 @@ android {
         applicationId = "mg.waarchive"
         minSdk = 24
         targetSdk = 34
-        versionCode = 1
-        versionName = "1.0"
+        // Mitombo isaky ny build ao amin'ny GitHub (ilaina mba ho "update" ny APK vaovao)
+        versionCode = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
+        versionName = "1." + (System.getenv("GITHUB_RUN_NUMBER") ?: "0")
+    }
+
+    // Keystore raikitra avy amin'ny GitHub Secrets: mitovy foana ny signature isaky ny build
+    val ksPath = System.getenv("KEYSTORE_FILE")
+    signingConfigs {
+        if (ksPath != null) {
+            create("release") {
+                storeFile = File(ksPath)
+                storePassword = System.getenv("KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("KEY_ALIAS")
+                keyPassword = System.getenv("KEY_PASSWORD")
+            }
+        }
     }
 
     buildTypes {
         release {
             isMinifyEnabled = false
-            // Sonia amin'ny debug key mba hahafahana mametraka APK avy amin'ny CI
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = if (ksPath != null) signingConfigs.getByName("release")
+                            else signingConfigs.getByName("debug")
         }
     }
     compileOptions {
@@ -31,4 +45,5 @@ android {
 
 dependencies {
     implementation("androidx.core:core:1.13.1")
+    implementation("androidx.swiperefreshlayout:swiperefreshlayout:1.1.0")
 }

@@ -7,6 +7,7 @@ import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.os.Bundle
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.webkit.CookieManager
@@ -16,17 +17,23 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.FrameLayout
 import android.widget.Toast
+import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
 
 class MainActivity : Activity() {
 
     // Zoom fanombohana (%): ahena raha mbola lehibe loatra, ampitomboina raha kely loatra
     private val initialZoom = 35
+    // Hatrany amin'ny inona (dp) avy eo ambony no azo tarihana hanaovana actualisation
+    private val pullZoneDp = 120
     private val url = "https://web.whatsapp.com/"
 
     private lateinit var web: WebView
     private lateinit var archive: ArchiveView
+    private lateinit var webHolder: SwipeRefreshLayout
+    private lateinit var archiveHolder: SwipeRefreshLayout
     private lateinit var cm: ConnectivityManager
     private var offline = false
+    private var downY = 0f
 
     private val desktopUa =
         "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) " +
@@ -52,9 +59,9 @@ class MainActivity : Activity() {
     private fun applyState() {
         if (offline) {
             archive.showChats()
-            archive.visibility = View.VISIBLE
+            archiveHolder.visibility = View.VISIBLE
         } else {
-            archive.visibility = View.GONE
+            archiveHolder.visibility = View.GONE
             web.loadUrl(url) // maka ny hafatra vaovao rehetra
         }
     }
@@ -66,17 +73,40 @@ class MainActivity : Activity() {
         Toast.makeText(this, if (v) "Hors ligne" else "Miverina ny internet", Toast.LENGTH_SHORT).show()
     }
 
-    @SuppressLint("SetJavaScriptEnabled")
+    @SuppressLint("SetJavaScriptEnabled", "ClickableViewAccessibility")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         cm = getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
 
-        val root = FrameLayout(this)
         web = WebView(this)
-        archive = ArchiveView(this).apply { visibility = View.GONE }
-        root.addView(web, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
-        root.addView(archive, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+        archive = ArchiveView(this)
+
+        webHolder = SwipeRefreshLayout(this).apply {
+            addView(web, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+        }
+        archiveHolder = SwipeRefreshLayout(this).apply {
+            addView(archive, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+            visibility = View.GONE
+        }
+        val root = FrameLayout(this)
+        root.addView(webHolder, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+        root.addView(archiveHolder, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
         setContentView(root)
+
+        // Actualisation WhatsApp Web: tarihina midina avy eo an-tampon'ny efijery
+        val zonePx = pullZoneDp * resources.displayMetrics.density
+        web.setOnTouchListener { _, e ->
+            if (e.actionMasked == MotionEvent.ACTION_DOWN) downY = e.y
+            false
+        }
+        webHolder.setOnChildScrollUpCallback { _, _ -> downY > zonePx }
+        webHolder.setOnRefreshListener { web.reload() }
+
+        // Actualisation archive hors ligne
+        archiveHolder.setOnRefreshListener {
+            archive.refresh()
+            archiveHolder.isRefreshing = false
+        }
 
         web.settings.apply {
             javaScriptEnabled = true
@@ -102,6 +132,7 @@ class MainActivity : Activity() {
         }
         web.webViewClient = object : WebViewClient() {
             override fun onPageFinished(view: WebView, u: String) {
+                webHolder.isRefreshing = false
                 if (u.contains("web.whatsapp.com")) {
                     view.evaluateJavascript(viewportJs, null)
                     view.evaluateJavascript(assets.open("inject.js").bufferedReader().readText(), null)
@@ -122,7 +153,7 @@ class MainActivity : Activity() {
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() {
         when {
-            archive.visibility == View.VISIBLE -> if (!archive.onBack()) super.onBackPressed()
+            archiveHolder.visibility == View.VISIBLE -> if (!archive.onBack()) super.onBackPressed()
             web.canGoBack() -> web.goBack()
             else -> super.onBackPressed()
         }

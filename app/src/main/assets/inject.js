@@ -39,7 +39,49 @@
     finally { inflight.delete(id); }
   }
 
+  // ---- Lisitry ny chat/contact rehetra (tsy ny nosokafana ihany) ----
+  const chatSet = new Set();
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  let sweeping = false;
+  let swept = false;
+
+  function scanSidebar() {
+    const names = [];
+    document.querySelectorAll('#pane-side [role="listitem"], #pane-side [role="row"]').forEach((r) => {
+      const s = r.querySelector('span[title]');
+      const n = s && s.getAttribute('title');
+      if (n && !chatSet.has(n)) { chatSet.add(n); names.push(n); }
+    });
+    if (names.length) B.saveChats(JSON.stringify(names));
+  }
+
+  // Mandeha manaraka ny lisitra mba hanangona ny anarana rehetra (virtualisé ny lisitra)
+  async function sweep() {
+    const p = document.querySelector('#pane-side');
+    if (!p || sweeping || swept) return;
+    sweeping = true;
+    try {
+      let last = -1;
+      p.scrollTop = 0;
+      for (let i = 0; i < 300; i++) {
+        scanSidebar();
+        p.scrollTop += p.clientHeight * 0.8;
+        await sleep(350);
+        if (p.scrollTop === last) break;
+        last = p.scrollTop;
+      }
+      scanSidebar();
+      p.scrollTop = 0;
+      swept = true;
+    } finally { sweeping = false; }
+  }
+  // antsoin'ny app rehefa manao actualisation
+  window.__waRefreshChats = () => { chatSet.clear(); swept = false; setTimeout(sweep, 500); };
+
   function scan() {
+    scanSidebar();
+    if (!swept && !sweeping && document.querySelector('#pane-side')) setTimeout(sweep, 3000);
+
     document.querySelectorAll('#main [data-id]').forEach((row) => {
       const id = row.getAttribute('data-id');
       if (!id || id.indexOf('_') < 0) return;

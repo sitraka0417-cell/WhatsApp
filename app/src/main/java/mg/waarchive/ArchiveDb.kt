@@ -7,9 +7,10 @@ import android.database.sqlite.SQLiteOpenHelper
 import java.text.SimpleDateFormat
 import java.util.Locale
 
-class ArchiveDb(private val ctx: Context) : SQLiteOpenHelper(ctx, "archive.db", null, 1) {
+class ArchiveDb(private val ctx: Context) : SQLiteOpenHelper(ctx, "archive.db", null, 2) {
 
     override fun onCreate(db: SQLiteDatabase) {
+        db.execSQL("CREATE TABLE IF NOT EXISTS chat_list(name TEXT PRIMARY KEY)")
         db.execSQL(
             """CREATE TABLE messages(
                  id TEXT PRIMARY KEY, chat TEXT, sender TEXT, ts TEXT,
@@ -22,7 +23,22 @@ class ArchiveDb(private val ctx: Context) : SQLiteOpenHelper(ctx, "archive.db", 
         )
     }
 
-    override fun onUpgrade(db: SQLiteDatabase, o: Int, n: Int) {}
+    override fun onUpgrade(db: SQLiteDatabase, o: Int, n: Int) {
+        if (o < 2) db.execSQL("CREATE TABLE IF NOT EXISTS chat_list(name TEXT PRIMARY KEY)")
+    }
+
+    /** Mitahiry ny anaran'ny chat/contact hita ao amin'ny lisitry ny WhatsApp Web. */
+    fun saveChats(names: List<String>) {
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            for (n in names) {
+                val cv = ContentValues().apply { put("name", n) }
+                db.insertWithOnConflict("chat_list", null, cv, SQLiteDatabase.CONFLICT_IGNORE)
+            }
+            db.setTransactionSuccessful()
+        } finally { db.endTransaction() }
+    }
 
     companion object {
         @Volatile private var inst: ArchiveDb? = null
@@ -73,7 +89,12 @@ class ArchiveDb(private val ctx: Context) : SQLiteOpenHelper(ctx, "archive.db", 
     fun chats(): List<Chat> {
         val out = mutableListOf<Chat>()
         readableDatabase.rawQuery(
-            "SELECT chat, COUNT(*), MAX(sortkey) m FROM messages GROUP BY chat ORDER BY m DESC", null
+            """SELECT name, cnt FROM (
+                 SELECT chat AS name, COUNT(*) AS cnt, MAX(sortkey) AS m FROM messages GROUP BY chat
+                 UNION ALL
+                 SELECT name, 0 AS cnt, 0 AS m FROM chat_list
+                   WHERE name NOT IN (SELECT chat FROM messages)
+               ) ORDER BY m DESC, name COLLATE NOCASE""", null
         ).use { c -> while (c.moveToNext()) out.add(Chat(c.getString(0), c.getInt(1))) }
         return out
     }
