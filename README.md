@@ -33,17 +33,8 @@ App Android tsotra: WhatsApp Web ao anaty WebView + archive hors ligne
 - Ny lisitry ny chat rehetra (tsy ny nosokafana ihany) dia angonin'ny app ho azy rehefa misokatra ny WhatsApp Web.
 - Ny contact ao anaty finday izay tsy mbola nanana chat dia tsy miseho ao amin'ny WhatsApp Web.
 
-## Signature raikitra (ilaina mba tsy hovonoina ny app rehefa manao update)
-Mamoròna keystore indray mandeha (ao amin'ny Termux):
-
-    pkg install -y openjdk-17
-    keytool -genkeypair -v -keystore ~/release.jks -alias wa -keyalg RSA -keysize 2048 -validity 10000
-    base64 -w0 ~/release.jks > ~/release.b64
-
-Ao amin'ny GitHub: repo > Settings > Secrets and variables > Actions > New repository secret:
-- `KEYSTORE_BASE64` = ny atin'ny `~/release.b64`
-- `KEYSTORE_PASSWORD` = ny teny miafina nomena tamin'ny keytool
-- `KEY_ALIAS` = `wa`
-- `KEY_PASSWORD` = ny teny miafina ny key (mitovy amin'ny KEYSTORE_PASSWORD raha tsy niova)
-
-**Tehirizo tsara ny `release.jks`** (backup): raha very izy dia tsy azo "update" intsony ny app.
+## Signature raikitra
+Ny `app/release.jks` (ao anaty repo) no mampiasa ny build, ka mitovy foana ny signature
+ary azo "update" ny app tsy mila esorina. Tsy ilaina ny GitHub Secrets.
+Fanamarihana: satria ao anaty repo ny key, tsara kokoa raha mamorona keystore manokana
+ianao ary mamindra azy ho GitHub Secrets rehefa mizara ampahibemaso ny app.

@@ -24,22 +24,7 @@ jobs:
         with:
           gradle-version: "8.7"
 
-      - name: Decode keystore
-        env:
-          KS_B64: ${{ secrets.KEYSTORE_BASE64 }}
-        run: |
-          if [ -z "$KS_B64" ]; then
-            echo "::error::Tsy misy secret KEYSTORE_BASE64. Jereo ny README (fanamboarana keystore)."
-            exit 1
-          fi
-          echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
-
       - name: Build release APK
-        env:
-          KEYSTORE_FILE: ${{ runner.temp }}/release.jks
-          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
-          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: gradle assembleRelease --no-daemon
 
       - name: Rename APK
