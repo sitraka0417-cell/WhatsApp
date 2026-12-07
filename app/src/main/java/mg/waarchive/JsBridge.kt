@@ -11,6 +11,7 @@ class JsBridge(private val ctx: Context) {
     private val db = ArchiveDb.get(ctx)
     private val dir = File(ctx.filesDir, "media").apply { mkdirs() }
     private val streams = HashMap<String, FileOutputStream>()
+    private val meta = HashMap<String, Triple<File, String, String>>()
 
     private fun safe(id: String) = id.replace(Regex("[^A-Za-z0-9_.-]"), "_").take(120)
 
@@ -42,6 +43,7 @@ class JsBridge(private val ctx: Context) {
             val f = File(dir, safe(id) + extFor(mime, name))
             streams[id]?.close()
             streams[id] = FileOutputStream(f)
+            meta[id] = Triple(f, mime, name)
             db.mediaStart(id, mime, name, f.name)
         } catch (_: Exception) {}
     }
@@ -56,6 +58,7 @@ class JsBridge(private val ctx: Context) {
         try {
             streams.remove(id)?.close()
             db.mediaEnd(id)
+            meta.remove(id)?.let { (f, mime, name) -> Exporter.export(ctx, f, mime, name) }
         } catch (_: Exception) {}
     }
 

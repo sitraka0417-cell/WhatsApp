@@ -38,3 +38,11 @@ Ny `app/release.jks` (ao anaty repo) no mampiasa ny build, ka mitovy foana ny si
 ary azo "update" ny app tsy mila esorina. Tsy ilaina ny GitHub Secrets.
 Fanamarihana: satria ao anaty repo ny key, tsara kokoa raha mamorona keystore manokana
 ianao ary mamindra azy ho GitHub Secrets rehefa mizara ampahibemaso ny app.
+
+## Fitahirizana ny media
+Ny sary, video, audio ary doc voatahiry dia alefa ho azy any amin'ny dossier "WA by Nambinintsoa":
+- Sary: Pictures (hita ao amin'ny Galerie)
+- Video: Movies
+- Audio: Music
+- Doc: Download (Téléchargements)
+Ny media efa voatahiry teo aloha dia alefa indray mandeha amin'ny fanokafana voalohany.

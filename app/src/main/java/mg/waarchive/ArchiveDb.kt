@@ -84,6 +84,15 @@ class ArchiveDb(private val ctx: Context) : SQLiteOpenHelper(ctx, "archive.db", 
         writableDatabase.execSQL("UPDATE media SET complete=1 WHERE id=?", arrayOf(id))
     }
 
+    /** (mime, name, file) an'ny media rehetra efa feno */
+    fun allMedia(): List<Triple<String, String, String>> {
+        val out = mutableListOf<Triple<String, String, String>>()
+        readableDatabase.rawQuery("SELECT mime, name, file FROM media WHERE complete=1", null).use { c ->
+            while (c.moveToNext()) out.add(Triple(c.getString(0) ?: "", c.getString(1) ?: "", c.getString(2) ?: ""))
+        }
+        return out
+    }
+
     data class Chat(val name: String, val count: Int)
 
     fun chats(): List<Chat> {

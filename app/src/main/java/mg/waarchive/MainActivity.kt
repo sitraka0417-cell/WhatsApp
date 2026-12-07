@@ -43,6 +43,7 @@ class MainActivity : Activity() {
 
     private val reqFile = 1001
     private val reqPerm = 1002
+    private val reqStorage = 1003
     private var fileCb: ValueCallback<Array<Uri>>? = null
     private var pendingPerm: PermissionRequest? = null
 
@@ -102,6 +103,9 @@ class MainActivity : Activity() {
                 if (results.isNotEmpty() && results.all { it == PackageManager.PERMISSION_GRANTED }) p.grant(p.resources)
                 else p.deny()
             }
+        } else if (code == reqStorage) {
+            if (results.isNotEmpty() && results[0] == PackageManager.PERMISSION_GRANTED)
+                Thread { Exporter.exportAll(applicationContext) }.start()
         } else {
             super.onRequestPermissionsResult(code, perms, results)
         }
@@ -215,6 +219,15 @@ class MainActivity : Activity() {
         offline = !isOnline()
         applyState()
         cm.registerDefaultNetworkCallback(netCb)
+
+        // Android 9 sy ambany: mila alalana hanoratra ao amin'ny dossier malalaka
+        if (android.os.Build.VERSION.SDK_INT < 29 &&
+            checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED
+        ) {
+            requestPermissions(arrayOf(Manifest.permission.WRITE_EXTERNAL_STORAGE), reqStorage)
+        }
+        // Mandika ny media efa voatahiry ao amin'ny archive any amin'ny Galerie/Téléchargements
+        Thread { Exporter.exportAll(applicationContext) }.start()
     }
 
     override fun onDestroy() {
