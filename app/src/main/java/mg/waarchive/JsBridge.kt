@@ -8,7 +8,7 @@ import android.util.Base64
 
 /** Tetezana ampiasain'ny inject.js hitahiry hafatra sy media. */
 class JsBridge(private val ctx: Context) {
-    private val db = ArchiveDb(ctx)
+    private val db = ArchiveDb.get(ctx)
     private val dir = File(ctx.filesDir, "media").apply { mkdirs() }
     private val streams = HashMap<String, FileOutputStream>()
 

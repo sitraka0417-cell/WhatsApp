@@ -14,8 +14,8 @@ App Android tsotra: WhatsApp Web ao anaty WebView + archive hors ligne
 - `MainActivity`: WebView mamoha web.whatsapp.com (UA desktop).
 - `assets/inject.js`: mamaky ny chat efa misokatra, mitahiry ny hafatra sy ny media
   izay efa voaloa eo amin'ny pejy.
-- `ArchiveActivity`: mamaky ny SQLite + rakitra media, hors ligne tanteraka.
-  Sokafy ho azy raha tsy misy connexion.
+- `ArchiveView`: mamaky ny SQLite + rakitra media, hors ligne tanteraka.
+  Miseho ho azy rehefa tsy misy internet, ary miverina ho azy any amin'ny WhatsApp Web rehefa misy.
 
 ## Fetra
 - Ny hafatra/media nosokafana (ary voaloa) ihany no voatahiry. Ny video sy doc dia
@@ -26,6 +26,3 @@ App Android tsotra: WhatsApp Web ao anaty WebView + archive hors ligne
 - Fampiasana manokana ihany. Aza zaraina ampahibemaso ho "WhatsApp" na mampiasa ny
   logo/marika-ny.
 - Ovay ao amin'ny `res/values/strings.xml` ny anarana sy ny splash.
-
-## Misintona
-[⬇️ Misintona ny APK (Android)](https://github.com/sitraka0417-cell/WhatsApp/releases/latest/download/WA-by-Nambinintsoa.apk)

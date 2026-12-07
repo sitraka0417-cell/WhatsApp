@@ -1,62 +1,81 @@
 package mg.waarchive
 
 import android.annotation.SuppressLint
+import android.app.Activity
 import android.content.Context
-import android.content.Intent
-import android.graphics.Color
 import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
 import android.os.Bundle
-import android.view.Gravity
+import android.view.View
 import android.view.ViewGroup
 import android.webkit.CookieManager
 import android.webkit.WebChromeClient
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
-import android.widget.Button
 import android.widget.FrameLayout
 import android.widget.Toast
-import android.app.Activity
 
 class MainActivity : Activity() {
 
+    // Zoom fanombohana (%): ahena raha mbola lehibe loatra, ampitomboina raha kely loatra
+    private val initialZoom = 35
+    private val url = "https://web.whatsapp.com/"
+
     private lateinit var web: WebView
+    private lateinit var archive: ArchiveView
+    private lateinit var cm: ConnectivityManager
+    private var offline = false
 
     private val desktopUa =
         "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) " +
             "Chrome/124.0.0.0 Safari/537.36"
 
-    private fun online(): Boolean {
-        val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
-        return cm.activeNetworkInfo?.isConnected == true
+    private val viewportJs =
+        "(function(){var m=document.querySelector('meta[name=viewport]');" +
+            "if(!m){m=document.createElement('meta');m.name='viewport';document.head.appendChild(m);}" +
+            "m.content='width=1100, user-scalable=yes';})();"
+
+    private val netCb = object : ConnectivityManager.NetworkCallback() {
+        override fun onCapabilitiesChanged(n: Network, c: NetworkCapabilities) {
+            setOffline(!c.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED))
+        }
+        override fun onLost(n: Network) { setOffline(true) }
+    }
+
+    private fun isOnline(): Boolean {
+        val n = cm.activeNetwork ?: return false
+        return cm.getNetworkCapabilities(n)?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true
+    }
+
+    private fun applyState() {
+        if (offline) {
+            archive.showChats()
+            archive.visibility = View.VISIBLE
+        } else {
+            archive.visibility = View.GONE
+            web.loadUrl(url) // maka ny hafatra vaovao rehetra
+        }
+    }
+
+    private fun setOffline(v: Boolean) = runOnUiThread {
+        if (v == offline) return@runOnUiThread
+        offline = v
+        applyState()
+        Toast.makeText(this, if (v) "Hors ligne" else "Miverina ny internet", Toast.LENGTH_SHORT).show()
     }
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-
-        // Tsy misy connexion => sokafy mivantana ny archive
-        if (!online()) {
-            Toast.makeText(this, "Hors ligne: archive", Toast.LENGTH_SHORT).show()
-            startActivity(Intent(this, ArchiveActivity::class.java))
-        }
+        cm = getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
 
         val root = FrameLayout(this)
         web = WebView(this)
+        archive = ArchiveView(this).apply { visibility = View.GONE }
         root.addView(web, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
-
-        val btn = Button(this).apply {
-            text = "Archive"
-            alpha = 0.9f
-            setBackgroundColor(Color.parseColor("#128C7E"))
-            setTextColor(Color.WHITE)
-            setOnClickListener { startActivity(Intent(this@MainActivity, ArchiveActivity::class.java)) }
-        }
-        root.addView(
-            btn,
-            FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-                .apply { gravity = Gravity.BOTTOM or Gravity.END; setMargins(0, 0, 24, 24) }
-        )
+        root.addView(archive, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
         setContentView(root)
 
         web.settings.apply {
@@ -72,6 +91,7 @@ class MainActivity : Activity() {
             mediaPlaybackRequiresUserGesture = false
             cacheMode = WebSettings.LOAD_DEFAULT
         }
+        web.setInitialScale(initialZoom)
         CookieManager.getInstance().setAcceptCookie(true)
         CookieManager.getInstance().setAcceptThirdPartyCookies(web, true)
 
@@ -81,18 +101,30 @@ class MainActivity : Activity() {
             Toast.makeText(this, "Voatahiry ao amin'ny archive (raha tafiditra)", Toast.LENGTH_SHORT).show()
         }
         web.webViewClient = object : WebViewClient() {
-            override fun onPageFinished(view: WebView, url: String) {
-                if (url.contains("web.whatsapp.com")) {
-                    val js = assets.open("inject.js").bufferedReader().readText()
-                    view.evaluateJavascript(js, null)
+            override fun onPageFinished(view: WebView, u: String) {
+                if (u.contains("web.whatsapp.com")) {
+                    view.evaluateJavascript(viewportJs, null)
+                    view.evaluateJavascript(assets.open("inject.js").bufferedReader().readText(), null)
                 }
             }
         }
-        web.loadUrl("https://web.whatsapp.com/")
+
+        offline = !isOnline()
+        applyState()
+        cm.registerDefaultNetworkCallback(netCb)
+    }
+
+    override fun onDestroy() {
+        try { cm.unregisterNetworkCallback(netCb) } catch (_: Exception) {}
+        super.onDestroy()
     }
 
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() {
-        if (web.canGoBack()) web.goBack() else super.onBackPressed()
+        when {
+            archive.visibility == View.VISIBLE -> if (!archive.onBack()) super.onBackPressed()
+            web.canGoBack() -> web.goBack()
+            else -> super.onBackPressed()
+        }
     }
 }

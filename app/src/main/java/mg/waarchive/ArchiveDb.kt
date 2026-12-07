@@ -24,6 +24,14 @@ class ArchiveDb(private val ctx: Context) : SQLiteOpenHelper(ctx, "archive.db", 
 
     override fun onUpgrade(db: SQLiteDatabase, o: Int, n: Int) {}
 
+    companion object {
+        @Volatile private var inst: ArchiveDb? = null
+        fun get(ctx: Context): ArchiveDb =
+            inst ?: synchronized(this) {
+                inst ?: ArchiveDb(ctx.applicationContext).also { inst = it }
+            }
+    }
+
     private val patterns = listOf(
         "H:mm, d/M/yyyy", "h:mm a, M/d/yyyy", "M/d/yy, h:mm a", "d/M/yyyy H:mm", "H:mm, yyyy-MM-dd"
     )
