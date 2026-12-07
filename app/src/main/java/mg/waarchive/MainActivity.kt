@@ -1,9 +1,15 @@
 package mg.waarchive
 
+import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.ConnectivityManager
+import android.net.Uri
+import android.webkit.PermissionRequest
+import android.webkit.ValueCallback
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.os.Bundle
@@ -34,6 +40,72 @@ class MainActivity : Activity() {
     private lateinit var cm: ConnectivityManager
     private var offline = false
     private var downY = 0f
+
+    private val reqFile = 1001
+    private val reqPerm = 1002
+    private var fileCb: ValueCallback<Array<Uri>>? = null
+    private var pendingPerm: PermissionRequest? = null
+
+    // Ilaina mba ho afaka mandefa rakitra (sary, video, doc), micro, caméra
+    private val chrome = object : WebChromeClient() {
+        override fun onShowFileChooser(
+            w: WebView, cb: ValueCallback<Array<Uri>>, params: WebChromeClient.FileChooserParams
+        ): Boolean {
+            fileCb?.onReceiveValue(null)
+            fileCb = cb
+            return try {
+                startActivityForResult(params.createIntent(), reqFile)
+                true
+            } catch (e: Exception) {
+                fileCb = null
+                Toast.makeText(this@MainActivity, "Tsy afaka misokatra ny mpanao fisafidianana rakitra", Toast.LENGTH_SHORT).show()
+                false
+            }
+        }
+
+        override fun onPermissionRequest(request: PermissionRequest) {
+            runOnUiThread {
+                val needed = mutableListOf<String>()
+                for (r in request.resources) when (r) {
+                    PermissionRequest.RESOURCE_AUDIO_CAPTURE -> needed.add(Manifest.permission.RECORD_AUDIO)
+                    PermissionRequest.RESOURCE_VIDEO_CAPTURE -> needed.add(Manifest.permission.CAMERA)
+                }
+                val missing = needed.filter {
+                    checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED
+                }
+                if (missing.isEmpty()) {
+                    request.grant(request.resources)
+                } else {
+                    pendingPerm = request
+                    requestPermissions(missing.toTypedArray(), reqPerm)
+                }
+            }
+        }
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (requestCode == reqFile) {
+            fileCb?.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(resultCode, data))
+            fileCb = null
+        } else {
+            @Suppress("DEPRECATION")
+            super.onActivityResult(requestCode, resultCode, data)
+        }
+    }
+
+    override fun onRequestPermissionsResult(code: Int, perms: Array<String>, results: IntArray) {
+        if (code == reqPerm) {
+            val p = pendingPerm
+            pendingPerm = null
+            if (p != null) {
+                if (results.isNotEmpty() && results.all { it == PackageManager.PERMISSION_GRANTED }) p.grant(p.resources)
+                else p.deny()
+            }
+        } else {
+            super.onRequestPermissionsResult(code, perms, results)
+        }
+    }
 
     private val desktopUa =
         "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) " +
@@ -126,7 +198,7 @@ class MainActivity : Activity() {
         CookieManager.getInstance().setAcceptThirdPartyCookies(web, true)
 
         web.addJavascriptInterface(JsBridge(applicationContext), "AndroidArchive")
-        web.webChromeClient = WebChromeClient()
+        web.webChromeClient = chrome
         web.setDownloadListener { _, _, _, _, _ ->
             Toast.makeText(this, "Voatahiry ao amin'ny archive (raha tafiditra)", Toast.LENGTH_SHORT).show()
         }
